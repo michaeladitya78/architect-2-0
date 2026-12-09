@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 880" role="img" aria-label="Architect 2.0 System Architecture Diagram">
+  <defs>
+    <style>
+      .bg { fill: #FAFAF7; }
+      .title { font: 700 22px Inter, system-ui, sans-serif; fill: #14161A; }
+      .subtitle { font: 500 13px Inter, system-ui, sans-serif; fill: #5B6270; }
+      .zone { fill: #FFFFFF; stroke: #D8D8D0; stroke-width: 1.5; rx: 12; }
+      .zone-browser { fill: #F4F8F6; stroke: #0E7C66; stroke-width: 1.5; rx: 12; }
+      .zone-edge { fill: #F8FAFC; stroke: #475569; stroke-width: 1.5; rx: 12; }
+      .zone-label { font: 700 12px Inter, system-ui, sans-serif; fill: #0E7C66; letter-spacing: 0.05em; text-transform: uppercase; }
+      .zone-label-muted { font: 700 12px Inter, system-ui, sans-serif; fill: #334155; letter-spacing: 0.05em; text-transform: uppercase; }
+      .box { fill: #FFFFFF; stroke: #C9C9C0; stroke-width: 1.25; rx: 8; }
+      .box-accent { fill: #E7F5F1; stroke: #0E7C66; stroke-width: 1.5; rx: 8; }
+      .box-warn { fill: #FDF7EA; stroke: #B7791F; stroke-width: 1.25; rx: 8; }
+      .box-info { fill: #EFF5FF; stroke: #2563EB; stroke-width: 1.25; rx: 8; }
+      .box-title { font: 700 12.5px Inter, system-ui, sans-serif; fill: #14161A; }
+      .box-sub { font: 400 11px Inter, system-ui, sans-serif; fill: #5B6270; }
+      .edge { stroke: #475569; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+      .edge-accent { stroke: #0E7C66; stroke-width: 1.75; fill: none; marker-end: url(#arrow-accent); }
+      .edge-dashed { stroke: #64748B; stroke-width: 1.4; stroke-dasharray: 5 4; fill: none; marker-end: url(#arrow); }
+      .edge-label { font: 600 10.5px Inter, system-ui, sans-serif; fill: #334155; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0E7C66" />
+    </marker>
+  </defs>
+
+  <rect width="1320" height="880" class="bg" />
+  <text x="28" y="38" class="title">Architect 2.0 — Free Mode &amp; Cloud Mode Architecture</text>
+  <text x="28" y="58" class="subtitle">Six-layer architecture: Browser, Edge Gateway, Execution Sandboxes, Control Plane, Data Store, and Model Providers</text>
+
+  <!-- Browser Zone (Bottom-Left) -->
+  <rect x="28" y="492" width="330" height="360" class="zone-browser" />
+  <text x="44" y="516" class="zone-label">Browser (Free Mode Default)</text>
+
+  <rect x="44" y="532" width="298" height="68" class="box-accent" />
+  <text x="58" y="554" class="box-title">Workspace UI: Simple / Studio / Code</text>
+  <text x="58" y="572" class="box-sub">One project, three lossless lenses</text>
+  <text x="58" y="588" class="box-sub">Plan cards, @xyflow graph, Monaco + Diff</text>
+
+  <rect x="44" y="614" width="298" height="68" class="box" />
+  <text x="58" y="636" class="box-title">Client Harness — Free Mode</text>
+  <text x="58" y="654" class="box-sub">Plan → Edit → Verify → Repair → StopHook</text>
+  <text x="58" y="670" class="box-sub">50% / 80% / 100% caps · max 10 iters</text>
+
+  <rect x="44" y="696" width="298" height="66" class="box-warn" />
+  <text x="58" y="718" class="box-title">Encrypted Key Vault (IndexedDB)</text>
+  <text x="58" y="736" class="box-sub">WebCrypto PBKDF2 + AES-GCM passphrase</text>
+  <text x="58" y="752" class="box-sub">Keys never sent to backend or Supabase</text>
+
+  <rect x="44" y="776" width="298" height="62" class="box-info" />
+  <text x="58" y="798" class="box-title">Preview Iframe + Bridge</text>
+  <text x="58" y="816" class="box-sub">Sandboxed iframe + postMessage error stream</text>
+
+  <!-- Edge Zone -->
+  <rect x="384" y="346" width="490" height="122" class="zone-edge" />
+  <text x="400" y="370" class="zone-label-muted">Edge</text>
+
+  <rect x="400" y="384" width="222" height="68" class="box-accent" />
+  <text x="414" y="406" class="box-title">Reverse Proxy / Gateway</text>
+  <text x="414" y="424" class="box-sub">Caddy / Envoy + Cloudflare TLS</text>
+  <text x="414" y="440" class="box-sub">Wildcard preview + wake-on-request</text>
+
+  <rect x="640" y="384" width="218" height="68" class="box-warn" />
+  <text x="654" y="406" class="box-title">Egress Secret Proxy</text>
+  <text x="654" y="424" class="box-sub">Injects secrets in flight, rate limits</text>
+  <text x="654" y="440" class="box-sub">Blocks 169.254.169.254 &amp; RFC1918</text>
+
+  <!-- Execution Zone -->
+  <rect x="454" y="492" width="350" height="162" class="zone" />
+  <text x="470" y="516" class="zone-label-muted">Execution (Sandboxes)</text>
+
+  <rect x="470" y="530" width="318" height="52" class="box-accent" />
+  <text x="484" y="552" class="box-title">Firecracker microVM — Cloud</text>
+  <text x="484" y="569" class="box-sub">E2B / self-hosted · per-tenant Linux kernel + CoW</text>
+
+  <rect x="470" y="592" width="318" height="48" class="box-info" />
+  <text x="484" y="613" class="box-title">In-Browser Sandbox — Free</text>
+  <text x="484" y="629" class="box-sub">Sandboxed iframe + optional WebContainers / Pyodide</text>
+
+  <!-- Control Plane Zone -->
+  <rect x="384" y="84" width="560" height="240" class="zone" />
+  <text x="400" y="108" class="zone-label-muted">Control Plane (Cloud Production)</text>
+
+  <rect x="400" y="124" width="166" height="76" class="box" />
+  <text x="412" y="146" class="box-title">API + Session Service</text>
+  <text x="412" y="164" class="box-sub">HTTPS CRUD + seq WS/SSE</text>
+  <text x="412" y="180" class="box-sub">JWT auth + lease minting</text>
+
+  <rect x="582" y="124" width="168" height="76" class="box" />
+  <text x="594" y="146" class="box-title">Harness Workers</text>
+  <text x="594" y="164" class="box-sub">Stateless queue consumers</text>
+  <text x="594" y="180" class="box-sub">Checkpoint after tool call</text>
+
+  <rect x="766" y="124" width="162" height="76" class="box-accent" />
+  <text x="778" y="146" class="box-title">GitHub + Deploy</text>
+  <text x="778" y="164" class="box-sub">GitHub App + webhooks</text>
+  <text x="778" y="180" class="box-sub">Build → Checks → Live</text>
+
+  <rect x="530" y="222" width="286" height="82" class="box-info" />
+  <text x="544" y="244" class="box-title">Model Router + Token Buckets</text>
+  <text x="544" y="262" class="box-sub">Cantelli / Gaussian chance-constrained solver</text>
+  <text x="544" y="278" class="box-sub">Exact enum (|M|^K ≤ 50k) or greedy + repair</text>
+  <text x="544" y="294" class="box-sub">Canonical Event Stream across adapters</text>
+
+  <!-- Data Zone (Top-Right) -->
+  <rect x="974" y="84" width="318" height="360" class="zone" />
+  <text x="990" y="108" class="zone-label-muted">Data &amp; Observability</text>
+
+  <rect x="990" y="124" width="286" height="68" class="box" />
+  <text x="1004" y="146" class="box-title">Postgres (Supabase RLS)</text>
+  <text x="1004" y="164" class="box-sub">profiles, projects, versions, messages,</text>
+  <text x="1004" y="180" class="box-sub">deployments, usage_events (owner-only)</text>
+
+  <rect x="990" y="206" width="286" height="58" class="box" />
+  <text x="1004" y="228" class="box-title">Redis</text>
+  <text x="1004" y="245" class="box-sub">Token buckets &amp; per-session ordered queues</text>
+
+  <rect x="990" y="278" width="286" height="58" class="box" />
+  <text x="1004" y="300" class="box-title">Object Storage (S3 / R2)</text>
+  <text x="1004" y="317" class="box-sub">Hibernated microVM snapshots &amp; artifacts</text>
+
+  <rect x="990" y="350" width="286" height="76" class="box-info" />
+  <text x="1004" y="372" class="box-title">Observability &amp; Experiment Lab</text>
+  <text x="1004" y="390" class="box-sub">OpenTelemetry traces + repair-loop states</text>
+  <text x="1004" y="407" class="box-sub">Markov N=(I-Q)^(-1) expected steps &amp; tokens</text>
+
+  <!-- Models Zone (Bottom-Right) -->
+  <rect x="974" y="610" width="318" height="242" class="zone" />
+  <text x="990" y="634" class="zone-label-muted">Models</text>
+
+  <rect x="990" y="652" width="286" height="82" class="box" />
+  <text x="1004" y="674" class="box-title">Ollama / LM Studio / vLLM / WebGPU</text>
+  <text x="1004" y="692" class="box-sub">Free local inference (OLLAMA_ORIGINS)</text>
+  <text x="1004" y="709" class="box-sub">MockAdapter deterministic fallback</text>
+
+  <rect x="990" y="750" width="286" height="82" class="box-accent" />
+  <text x="1004" y="772" class="box-title">BYOK Cloud APIs (Direct Client / Proxy)</text>
+  <text x="1004" y="790" class="box-sub">Anthropic Claude · OpenAI · Gemini · OpenRouter</text>
+  <text x="1004" y="807" class="box-sub">Browser keys stay in IndexedDB AES-GCM vault</text>
+
+  <!-- External GitHub & Deploy Targets -->
+  <rect x="974" y="468" width="152" height="58" class="box" />
+  <text x="988" y="492" class="box-title">GitHub</text>
+  <text x="988" y="509" class="box-sub">App + shallow clone</text>
+
+  <rect x="1140" y="468" width="152" height="58" class="box-warn" />
+  <text x="1154" y="492" class="box-title">Deploy Targets</text>
+  <text x="1154" y="509" class="box-sub">Live / Free / Docker</text>
+
+  <!-- Edges -->
+  <!-- UI <-> Reverse proxy -->
+  <path d="M 342 558 L 368 558 L 368 418 L 400 418" class="edge-accent" />
+  <text x="342" y="484" class="edge-label">HTTPS/WS</text>
+
+  <!-- Reverse proxy -> API -->
+  <path d="M 482 384 L 482 200" class="edge" />
+
+  <!-- Reverse proxy -> Firecracker preview -->
+  <path d="M 505 452 L 505 530" class="edge-dashed" />
+  <text x="512" y="484" class="edge-label">preview</text>
+
+  <!-- Client harness -> In-browser sandbox -->
+  <path d="M 342 636 L 406 636 L 406 616 L 470 616" class="edge-accent" />
+
+  <!-- Client harness -> Local Ollama & BYOK -->
+  <path d="M 342 664 L 910 664 L 910 692 L 990 692" class="edge" />
+  <path d="M 342 674 L 892 674 L 892 790 L 990 790" class="edge-accent" />
+
+  <!-- API -> Harness workers & GitHub+Deploy -->
+  <path d="M 566 162 L 582 162" class="edge" />
+  <path d="M 510 124 L 510 112 L 847 112 L 847 124" class="edge" />
+
+  <!-- Harness workers <-> Firecracker & Model router & Observability & S3 -->
+  <path d="M 666 200 L 666 530" class="edge" />
+  <path d="M 620 200 L 620 222" class="edge-accent" />
+  <path d="M 750 162 L 948 162 L 948 386 L 990 386" class="edge-dashed" />
+  <path d="M 750 182 L 960 182 L 960 308 L 990 308" class="edge-dashed" />
+
+  <!-- Firecracker -> Egress proxy -> Model router -->
+  <path d="M 748 530 L 748 452" class="edge" />
+  <path d="M 748 384 L 748 304" class="edge" />
+
+  <!-- Model router -> Redis & BYOK -->
+  <path d="M 816 250 L 990 235" class="edge" />
+  <path d="M 816 286 L 930 286 L 930 772 L 990 772" class="edge" />
+
+  <!-- GitHub+Deploy -> Postgres, GitHub, Deploy targets -->
+  <path d="M 928 156 L 990 156" class="edge" />
+  <path d="M 910 200 L 910 496 L 974 496" class="edge" />
+  <path d="M 920 200 L 920 456 L 1216 456 L 1216 468" class="edge" />
+</svg>
