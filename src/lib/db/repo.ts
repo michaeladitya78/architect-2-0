@@ -3,6 +3,7 @@ import { isSupabaseConfigured, createBrowserSupabaseClient } from "@/lib/auth/su
 import {
   type ArchitectDatabase,
   createProjectFromTemplate,
+  ensureSeededDemoData,
   getDb,
 } from "@/lib/db";
 import {
@@ -73,18 +74,25 @@ export interface ProjectRepo {
 export class IndexedDbRepo implements ProjectRepo {
   readonly mode = "indexeddb" as const;
   private readonly db: ArchitectDatabase;
+  private readonly seedDefaults: boolean;
 
-  constructor(db: ArchitectDatabase = getDb()) {
+  constructor(
+    db: ArchitectDatabase = getDb(),
+    options: { seedDefaults?: boolean } = {}
+  ) {
     this.db = db;
+    this.seedDefaults = options.seedDefaults ?? true;
   }
 
   async list(options?: { includeArchived?: boolean }): Promise<Project[]> {
+    await ensureSeededDemoData(this.db, { seedProjects: this.seedDefaults });
     const all = await this.db.projects.orderBy("updatedAt").reverse().toArray();
     if (options?.includeArchived) return all;
     return all.filter((p) => !p.archived);
   }
 
   async get(id: string): Promise<Project | null> {
+    await ensureSeededDemoData(this.db, { seedProjects: this.seedDefaults });
     return (await this.db.projects.get(id)) ?? null;
   }
 

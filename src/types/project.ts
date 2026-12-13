@@ -144,6 +144,7 @@ export const UserPreferencesSchema = z.object({
   id: z.literal("default"),
   defaultLens: LensSchema,
   onboardingCompleted: z.boolean(),
+  seededDemoProjects: z.boolean().default(false),
   activeProvider: z.string(),
   activeModelId: z.string(),
   updatedAt: z.string(),

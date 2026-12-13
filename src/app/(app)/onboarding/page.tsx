@@ -224,6 +224,7 @@ export default function OnboardingPage() {
         id: "default",
         defaultLens: lens,
         onboardingCompleted: true,
+        seededDemoProjects: currentPrefs?.seededDemoProjects ?? false,
         activeProvider: activeModel.activeProvider,
         activeModelId: activeModel.activeModelId,
         updatedAt: new Date().toISOString(),

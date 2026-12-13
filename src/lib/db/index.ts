@@ -141,8 +141,15 @@ export function defaultModelLimitsSeed(now = new Date().toISOString()): ModelLim
   ];
 }
 
+export const SEEDED_TEMPLATE_IDS = [
+  "customer-dispute-triage",
+  "sales-lead-qualifier",
+  "hr-policy-assistant",
+] as const;
+
 export async function ensureSeededDemoData(
-  db: ArchitectDatabase = getDb()
+  db: ArchitectDatabase = getDb(),
+  options: { seedProjects?: boolean } = {}
 ): Promise<void> {
   const existingPrefs = await db.preferences.get("default");
   const now = new Date().toISOString();
@@ -152,6 +159,7 @@ export async function ensureSeededDemoData(
       id: "default",
       defaultLens: "simple",
       onboardingCompleted: false,
+      seededDemoProjects: false,
       activeProvider: "mock",
       activeModelId: "mock-architect-1",
       updatedAt: now,
@@ -176,10 +184,77 @@ export async function ensureSeededDemoData(
       message: "Demo AI ready — zero-config local router initialized.",
     });
   }
+
+  const shouldSeedProjects = options.seedProjects ?? true;
+  const prefsAfter = existingPrefs ?? (await db.preferences.get("default"));
+  if (shouldSeedProjects && !prefsAfter?.seededDemoProjects) {
+    const projectCount = await db.projects.count();
+    if (projectCount === 0) {
+      for (let i = 0; i < SEEDED_TEMPLATE_IDS.length; i++) {
+        const tplId = SEEDED_TEMPLATE_IDS[i]!;
+        await createProjectFromTemplate(
+          {
+            idOverride: `seed-${tplId}`,
+            templateId: tplId,
+            scope: "agentic_app",
+          },
+          db
+        );
+      }
+    }
+    await db.preferences.put({
+      id: "default",
+      defaultLens: prefsAfter?.defaultLens ?? "simple",
+      onboardingCompleted: prefsAfter?.onboardingCompleted ?? false,
+      seededDemoProjects: true,
+      activeProvider: prefsAfter?.activeProvider ?? "mock",
+      activeModelId: prefsAfter?.activeModelId ?? "mock-architect-1",
+      updatedAt: now,
+    });
+  }
+}
+
+export async function resetDemoData(
+  db: ArchitectDatabase = getDb()
+): Promise<void> {
+  await db.transaction(
+    "rw",
+    [
+      db.projects,
+      db.projectFiles,
+      db.messages,
+      db.versions,
+      db.deployments,
+      db.repairTransitions,
+      db.telemetryEvents,
+      db.preferences,
+    ],
+    async () => {
+      await db.projects.clear();
+      await db.projectFiles.clear();
+      await db.messages.clear();
+      await db.versions.clear();
+      await db.deployments.clear();
+      await db.repairTransitions.clear();
+      await db.telemetryEvents.clear();
+      const prefs = await db.preferences.get("default");
+      await db.preferences.put({
+        id: "default",
+        defaultLens: prefs?.defaultLens ?? "simple",
+        onboardingCompleted: prefs?.onboardingCompleted ?? false,
+        seededDemoProjects: false,
+        activeProvider: "mock",
+        activeModelId: "mock-architect-1",
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  );
+  await ensureSeededDemoData(db, { seedProjects: true });
 }
 
 export async function createProjectFromTemplate(
   params: {
+    idOverride?: string;
     templateId: string;
     name?: string;
     scope?: ProjectScope;
@@ -189,7 +264,7 @@ export async function createProjectFromTemplate(
 ): Promise<Project> {
   const template = getTemplateById(params.templateId);
   const now = new Date().toISOString();
-  const id = `proj-${crypto.randomUUID().slice(0, 8)}`;
+  const id = params.idOverride ?? `proj-${crypto.randomUUID().slice(0, 8)}`;
   const projectName = params.name ?? template?.name ?? "Untitled Agentic App";
   const slug =
     projectName

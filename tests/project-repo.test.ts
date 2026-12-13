@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/lib/db";
 import { getProjectRepo, IndexedDbRepo, SupabaseRepo } from "@/lib/db/repo";
 
-describe("ProjectRepo (T06)", () => {
+describe("ProjectRepo (T06 + S1)", () => {
   it("supports full CRUD, versions, messages, files, and archive in IndexedDbRepo", async () => {
     const db = createTestDb(`test-repo-${crypto.randomUUID()}`);
-    const repo = new IndexedDbRepo(db);
+    const repo = new IndexedDbRepo(db, { seedDefaults: false });
 
     const created = await repo.create({
       name: "My Support Bot",
@@ -59,6 +59,19 @@ describe("ProjectRepo (T06)", () => {
     expect(await repo.listVersions(created.id)).toHaveLength(0);
     expect(await repo.listMessages(created.id)).toHaveLength(0);
 
+    await db.delete();
+  });
+
+  it("auto-seeds 3 projects on first list() when seedDefaults is true", async () => {
+    const db = createTestDb(`test-repo-seed-${crypto.randomUUID()}`);
+    const repo = new IndexedDbRepo(db);
+    const list = await repo.list();
+    expect(list).toHaveLength(3);
+    expect(list.map((p) => p.name).sort()).toEqual([
+      "Customer dispute triage",
+      "HR policy assistant",
+      "Sales lead qualifier",
+    ]);
     await db.delete();
   });
 

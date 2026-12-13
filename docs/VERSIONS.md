@@ -47,6 +47,7 @@ Recorded after running official scaffolders (`create-next-app@latest`, `shadcn@l
 | `@vitejs/plugin-react` | `^6.3.1` | React JSX transform for Vitest |
 | `happy-dom` | `^21.0.4` | Browser DOM environment for Vitest |
 | `fake-indexeddb` | `^6.2.9` | IndexedDB mock for Dexie unit tests |
+| `@playwright/test` | `^1.66.0` | End-to-end Chromium showcase verification |
 | `@testing-library/react` | `^16.3.3` | React component testing utilities |
 | `@testing-library/jest-dom` | `^8.0.0` | DOM assertion matchers |
 
