@@ -12,6 +12,9 @@ export interface ModelAdapterRequest {
   apiKey?: string;
   baseUrl?: string;
   signal?: AbortSignal;
+  simulate429?: boolean;
+  storyMode?: "full_story" | "questions" | "plan" | "build";
+  chunkDelayMs?: number;
 }
 
 export interface ModelAdapter {

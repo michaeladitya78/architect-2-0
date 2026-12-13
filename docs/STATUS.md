@@ -7,7 +7,7 @@ Updated automatically after each step (`S1`–`S10`).
 | M0 | Read-only audit | DONE | `docs/AUDIT.md` | Verified `typecheck`/`lint`/`test` and 18 routes |
 | M1 | Mode flag & demo identity | DONE | `AGENTS.md`, `src/lib/flags.ts`, `.env.showcase.example`, `next.config.ts`, `roadmap-card.tsx`, settings/live routes, `tests/flags-and-modes.test.tsx` | Verified `/` 307 + zero `NEXT_REDIRECT` errors + `200` on settings/live routes |
 | S1 | Storage and seeds | DONE | `src/lib/templates/index.ts`, `src/lib/db/index.ts`, `src/lib/db/repo.ts`, `src/types/project.ts`, `src/components/ui/input.tsx`, `playwright.config.ts`, `scripts/run-e2e.mjs`, `tests/e2e/showcase.spec.ts` | Playwright passed (`1 passed` in 15.4s, zero console/network errors); screenshots saved in `docs/screens/S1-*.png` |
-| S2 | Mock model with a story | PENDING | — | — |
+| S2 | Mock model with a story | DONE | `src/types/models.ts`, `src/lib/models/types.ts`, `src/lib/models/adapters/mock.ts`, `src/lib/harness/run-logger.ts`, `src/lib/store/workspace-ui.ts`, `src/components/shell/status-bar.tsx`, `src/components/shell/app-shell.tsx`, `src/components/models/mock-story-runner.tsx`, `tests/adapters.test.ts` | Playwright passed (`2 passed` in 19.1s, deterministic output twice, Stop abort, StatusBar usage, zero console/network errors); screenshot `docs/screens/S2-mock-story-status-bar.png` |
 | S3 | Home -> workspace -> plan | PENDING | — | — |
 | S4 | Build theater, preview, inspect | PENDING | — | — |
 | S5 | Agent graph | PENDING | — | — |

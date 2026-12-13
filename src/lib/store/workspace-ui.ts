@@ -12,8 +12,14 @@ interface WorkspaceUIState {
   demoMode: boolean;
   activeProvider: ModelProviderId;
   activeModelId: string;
+  sessionTokensUsed: number;
+  sessionTokenCap: number;
+  lastRunStatus: string;
   setLens: (lens: Lens) => void;
   setActiveModel: (provider: ModelProviderId, modelId: string) => void;
+  addSessionTokens: (tokens: number) => void;
+  resetSessionTokens: () => void;
+  setLastRunStatus: (status: string) => void;
   toggleSidebar: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setCommandOpen: (open: boolean) => void;
@@ -28,6 +34,9 @@ export const useWorkspaceUIStore = create<WorkspaceUIState>()(
       demoMode: true,
       activeProvider: "mock",
       activeModelId: "mock-architect-1",
+      sessionTokensUsed: 0,
+      sessionTokenCap: 100_000,
+      lastRunStatus: "Ready",
       setLens: (lens) => {
         const parsed = LensSchema.safeParse(lens);
         if (parsed.success) {
@@ -40,6 +49,12 @@ export const useWorkspaceUIStore = create<WorkspaceUIState>()(
           set({ activeProvider: parsed.data, activeModelId: modelId.trim() });
         }
       },
+      addSessionTokens: (tokens) =>
+        set((state) => ({
+          sessionTokensUsed: state.sessionTokensUsed + Math.max(0, Math.round(tokens)),
+        })),
+      resetSessionTokens: () => set({ sessionTokensUsed: 0 }),
+      setLastRunStatus: (status) => set({ lastRunStatus: status }),
       toggleSidebar: () =>
         set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
       setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
@@ -52,6 +67,7 @@ export const useWorkspaceUIStore = create<WorkspaceUIState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         activeProvider: state.activeProvider,
         activeModelId: state.activeModelId,
+        sessionTokensUsed: state.sessionTokensUsed,
       }),
     }
   )

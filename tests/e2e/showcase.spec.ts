@@ -72,4 +72,54 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
   });
+
+  test("S2: Mock adapter streams deterministic output twice, Stop aborts, and StatusBar shows usage", async ({
+    page,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    await page.goto("/models");
+    await expect(page.getByText("Mock Story & Repair Stream")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const input = page.getByLabel("Mock story prompt");
+    await input.fill("Customer dispute triage");
+
+    // Run 1
+    await page.getByRole("button", { name: /^run story$/i }).click();
+    await expect(page.getByTestId("mock-story-output")).toContainText(
+      "All syntax, type, and preview render checks passed.",
+      { timeout: 15_000 }
+    );
+    const firstOutput = await page.getByTestId("mock-story-output").textContent();
+
+    // Status bar usage should reflect non-zero tokens
+    await expect(page.getByTestId("status-bar-usage")).not.toContainText(
+      "Tokens: 0 /"
+    );
+
+    // Run 2 with same prompt -> identical output
+    await page.getByRole("button", { name: /^run story$/i }).click();
+    await expect(page.getByTestId("mock-story-output")).toContainText(
+      "All syntax, type, and preview render checks passed.",
+      { timeout: 15_000 }
+    );
+    const secondOutput = await page.getByTestId("mock-story-output").textContent();
+    expect(secondOutput).toBe(firstOutput);
+
+    // Stop mid-stream
+    await page.getByRole("button", { name: /^run story$/i }).click();
+    await page.getByRole("button", { name: /^stop$/i }).click();
+    await expect(page.getByRole("button", { name: /^run story$/i })).toBeVisible();
+
+    await page.screenshot({
+      path: "docs/screens/S2-mock-story-status-bar.png",
+      fullPage: true,
+      caret: "initial",
+    });
+
+    expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
 });

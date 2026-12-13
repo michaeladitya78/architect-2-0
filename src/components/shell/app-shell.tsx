@@ -3,6 +3,7 @@
 import { Suspense, type ReactNode } from "react";
 import { TopBar } from "@/components/shell/top-bar";
 import { SideNav } from "@/components/shell/side-nav";
+import { StatusBar } from "@/components/shell/status-bar";
 import { CommandPalette } from "@/components/shell/command-palette";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -22,6 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Suspense>
         <main className="flex-1 min-w-0 p-4 md:p-6">{children}</main>
       </div>
+      <StatusBar />
       <CommandPalette />
     </div>
   );

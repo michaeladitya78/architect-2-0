@@ -1,6 +1,7 @@
 import { LocalModelsSection } from "@/components/models/local-models-section";
 import { VaultKeysSection } from "@/components/models/vault-keys-section";
 import { LimitsRouterSection } from "@/components/models/limits-router-section";
+import { MockStoryRunner } from "@/components/models/mock-story-runner";
 import { Separator } from "@/components/ui/separator";
 
 export default function ModelsPage() {
@@ -16,6 +17,8 @@ export default function ModelsPage() {
         </p>
       </div>
 
+      <MockStoryRunner />
+      <Separator />
       <LocalModelsSection />
       <Separator />
       <VaultKeysSection />

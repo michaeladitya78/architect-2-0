@@ -72,9 +72,18 @@ export interface ChatTurnMessage {
   content: string;
 }
 
+export type HarnessStageCode = "G" | "S" | "T" | "R" | "V" | "capped";
+
 export type ModelStreamChunk =
   | { type: "text"; delta: string }
+  | {
+      type: "stage";
+      code: HarnessStageCode;
+      label: string;
+      repairNote?: string;
+    }
   | { type: "usage"; promptTokens: number; completionTokens: number }
+  | { type: "error"; code: string; message: string; retryable: boolean }
   | { type: "done" };
 
 export interface ModelConnectionResult {
