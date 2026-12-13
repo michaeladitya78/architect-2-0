@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import JSZip from "jszip";
 import { expect, test, type Page } from "@playwright/test";
 
 function attachErrorCollectors(page: Page) {
@@ -13,7 +15,12 @@ function attachErrorCollectors(page: Page) {
     consoleErrors.push(err.message);
   });
   page.on("requestfailed", (req) => {
-    failedRequests.push(`${req.method()} ${req.url()}: ${req.failure()?.errorText ?? "failed"}`);
+    const reason = req.failure()?.errorText ?? "failed";
+    // Ignore cancelled Next.js background <Link> chunk prefetches on rapid test navigation
+    if (reason === "net::ERR_ABORTED" && req.url().includes("/_next/static/")) {
+      return;
+    }
+    failedRequests.push(`${req.method()} ${req.url()}: ${reason}`);
   });
 
   return { consoleErrors, failedRequests };
@@ -393,6 +400,95 @@ test.describe("Architect 2.0 Showcase E2E", () => {
       caret: "initial",
     });
     await page.context().setOffline(false);
+
+    expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
+
+  test("S8: GitHub promotion pipeline, Versions restore, real Deploy zip download, and /live/[slug] playback", async ({
+    page,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    await page.goto("/p/seed-customer-dispute-triage");
+    await expect(
+      page.getByRole("button", { name: /^Versions$/i })
+    ).toBeVisible();
+
+    // 1. Versions drawer: save snapshot + restore creates a new version
+    await page.getByRole("button", { name: /^Versions$/i }).click();
+    await expect(page.getByTestId("versions-dialog")).toBeVisible();
+    await page.getByRole("button", { name: /save snapshot/i }).click();
+    await expect(
+      page.getByText(/Manual workspace snapshot/i).first()
+    ).toBeVisible();
+    await page.getByRole("button", { name: /^Restore$/i }).first().click();
+    await page.getByRole("button", { name: /confirm restore/i }).click();
+    await expect(page.getByText(/Restore v\d+/i).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 2. GitHub drawer: 4-step promotion pipeline -> Approve & Merge
+    await page.getByRole("button", { name: /^GitHub$/i }).click();
+    await expect(page.getByTestId("github-dialog")).toBeVisible();
+    await page.getByRole("button", { name: /run promotion pipeline/i }).click();
+    const approveBtn = page.getByRole("button", {
+      name: /Approve & Merge/i,
+    });
+    await expect(approveBtn).toBeEnabled({ timeout: 10_000 });
+    await approveBtn.click();
+    await expect(page.getByText("Merged", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 3. Deploy modal: download real self-host zip & inspect files, then publish /live/[slug]
+    await page.getByRole("button", { name: /^Deploy$/i }).click();
+    await expect(page.getByTestId("deploy-dialog")).toBeVisible();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page
+      .getByRole("button", { name: /download self-host zip/i })
+      .click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain("-self-host.zip");
+    const zipPath = await download.path();
+    expect(zipPath).toBeTruthy();
+    const zipBytes = fs.readFileSync(zipPath!);
+    const parsedZip = await JSZip.loadAsync(zipBytes);
+    expect(Object.keys(parsedZip.files)).toEqual(
+      expect.arrayContaining([
+        "docker-compose.yml",
+        "Dockerfile",
+        ".env.example",
+        "README.md",
+        "app/index.html",
+      ])
+    );
+
+    await page.getByRole("button", { name: /^Publish live$/i }).click();
+    await expect(page.getByText("Live URL ready")).toBeVisible({
+      timeout: 10_000,
+    });
+    const liveHref = await page
+      .locator('a[href^="/live/"]')
+      .getAttribute("href");
+    expect(liveHref).toMatch(/^\/live\/customer-dispute-triage/);
+    await page.screenshot({
+      path: "docs/screens/S8-deploy-modal.png",
+      fullPage: true,
+      caret: "initial",
+    });
+
+    // Open /live/<slug> and verify sandboxed iframe renders the published app
+    await page.goto(liveHref!);
+    const liveFrame = page.frameLocator('iframe[title*="Live release"]');
+    await expect(
+      liveFrame.getByText("Customer Dispute Triage")
+    ).toBeVisible({ timeout: 15_000 });
+
+    await page.screenshot({
+      path: "docs/screens/S8-live-slug.png",
+      fullPage: true,
+      caret: "initial",
+    });
 
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);

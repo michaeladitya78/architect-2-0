@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Compass } from "lucide-react";
-import { RoadmapCard } from "@/components/common/roadmap-card";
-import { LoadingState, SimulatedBadge } from "@/components/common/state-view";
+import { LiveAppViewer } from "@/components/deploy/live-app-viewer";
+import { LoadingState } from "@/components/common/state-view";
 
 async function LiveReleaseContent({
   params,
@@ -10,29 +10,7 @@ async function LiveReleaseContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-
-  return (
-    <div className="mx-auto max-w-3xl space-y-6 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Live App: <span className="font-mono text-lg">{slug}</span>
-            </h1>
-            <SimulatedBadge label="Showcase Hosting" />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Public release endpoint for published Architect 2.0 applications.
-          </p>
-        </div>
-      </div>
-
-      <RoadmapCard
-        feature={`Published Host Route (/live/${slug})`}
-        promise="One-click simulated hosting and live released iframe playback for published apps will light up once builds are wired."
-      />
-    </div>
-  );
+  return <LiveAppViewer slug={slug} />;
 }
 
 export default function LiveSlugPage({

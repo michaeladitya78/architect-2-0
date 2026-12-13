@@ -6,6 +6,7 @@ import {
   Boxes,
   ChevronLeft,
   ChevronRight,
+  Compass,
   FlaskConical,
   FolderKanban,
   Home,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 
 const NAV_ITEMS = [
   { href: "/home", label: "Home", icon: Home },
+  { href: "/demo", label: "Guided Demo", icon: Compass },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/p/demo-workspace", label: "Workspace", icon: TerminalSquare },
   { href: "/models", label: "Models & Vault", icon: Boxes },

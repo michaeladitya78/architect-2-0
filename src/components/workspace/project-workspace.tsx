@@ -19,13 +19,6 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -34,7 +27,6 @@ import {
   LoadingState,
   SimulatedBadge,
 } from "@/components/common/state-view";
-import { RoadmapCard } from "@/components/common/roadmap-card";
 import { LensSwitcher } from "@/components/shell/lens-switcher";
 import { ChatPanel } from "@/components/workspace/chat-panel";
 import { PlanPanel } from "@/components/workspace/plan-panel";
@@ -44,6 +36,9 @@ import {
 } from "@/components/workspace/build-theater";
 import { PreviewPanel } from "@/components/workspace/preview-panel";
 import { AgentGraphPanel } from "@/components/agents/agent-graph-panel";
+import { VersionsDrawer } from "@/components/workspace/versions-drawer";
+import { GitHubDrawer } from "@/components/workspace/github-drawer";
+import { DeployModal } from "@/components/workspace/deploy-modal";
 import { getProjectRepo } from "@/lib/db/repo";
 import { generatePlanFromPrompt } from "@/lib/harness/plan-generator";
 import { logHarnessTransition } from "@/lib/harness/run-logger";
@@ -106,7 +101,9 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
-  const [roadmapModal, setRoadmapModal] = useState<string | null>(null);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [githubOpen, setGithubOpen] = useState(false);
+  const [deployOpen, setDeployOpen] = useState(false);
 
   // S4 Build Theater state
   const [buildRunning, setBuildRunning] = useState(false);
@@ -687,7 +684,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
             type="button"
             size="xs"
             variant="outline"
-            onClick={() => setRoadmapModal("Versions & Restore")}
+            onClick={() => setVersionsOpen(true)}
           >
             <History className="size-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Versions</span>
@@ -696,7 +693,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
             type="button"
             size="xs"
             variant="outline"
-            onClick={() => setRoadmapModal("GitHub Sync & PR Pipeline")}
+            onClick={() => setGithubOpen(true)}
           >
             <GitBranch className="size-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">GitHub</span>
@@ -704,7 +701,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           <Button
             type="button"
             size="xs"
-            onClick={() => setRoadmapModal("Deploy & Self-Host Bundle")}
+            onClick={() => setDeployOpen(true)}
           >
             <Rocket className="size-3.5" aria-hidden="true" />
             <span>Deploy</span>
@@ -782,27 +779,30 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {/* Roadmap Modal for GitHub/Deploy/Versions until S8 */}
-      <Dialog
-        open={roadmapModal !== null}
-        onOpenChange={(open) => !open && setRoadmapModal(null)}
-      >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{roadmapModal}</DialogTitle>
-            <DialogDescription>
-              Simulated &amp; roadmap workspace flow.
-            </DialogDescription>
-          </DialogHeader>
-          {roadmapModal ? (
-            <RoadmapCard
-              feature={roadmapModal}
-              promise="Full simulated GitHub sync, self-host zip export, and version restore activate in step S8."
-              showBackHome={false}
-            />
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <VersionsDrawer
+        open={versionsOpen}
+        onOpenChange={setVersionsOpen}
+        project={project}
+        currentFiles={files}
+        onRestored={(nextFiles) => setFiles(nextFiles)}
+      />
+
+      <GitHubDrawer
+        open={githubOpen}
+        onOpenChange={setGithubOpen}
+        project={project}
+        files={files}
+        onProjectUpdated={(updated) => setProject(updated)}
+        onVersionRestored={(nextFiles) => setFiles(nextFiles)}
+      />
+
+      <DeployModal
+        open={deployOpen}
+        onOpenChange={setDeployOpen}
+        project={project}
+        files={files}
+        onPublished={(updated) => setProject(updated)}
+      />
     </div>
   );
 }
