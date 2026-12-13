@@ -44,6 +44,7 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     await page.getByLabel("Description").fill("Created in S1 browser test");
     await page.getByRole("button", { name: /^create project$/i }).click();
     await page.waitForURL(/\/p\/proj-/);
+    await page.waitForLoadState("networkidle");
 
     // Go back to /projects, rename it, reload, verify persisted
     await page.goto("/projects");
@@ -53,6 +54,7 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     await page.getByRole("button", { name: /save name/i }).click();
     await expect(page.getByText("S1 Renamed Bot")).toBeVisible();
 
+    await page.waitForLoadState("networkidle");
     await page.reload();
     await expect(page.getByText("S1 Renamed Bot", { exact: true })).toBeVisible();
 
@@ -61,6 +63,7 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     await page.getByRole("button", { name: /^delete project$/i }).click();
     await expect(page.getByText("S1 Renamed Bot", { exact: true })).not.toBeVisible();
 
+    await page.waitForLoadState("networkidle");
     await page.reload();
     await expect(page.getByText("S1 Renamed Bot", { exact: true })).not.toBeVisible();
     await page.screenshot({
@@ -346,6 +349,50 @@ test.describe("Architect 2.0 Showcase E2E", () => {
       fullPage: true,
       caret: "initial",
     });
+
+    expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
+
+  test("S7: Lab computes Q, N=(I-Q)^-1, expected tokens, and Cantelli budget from build logs", async ({
+    page,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    // Run one mock build first so repairTransitions is populated in IndexedDB
+    await page.goto("/p/seed-customer-dispute-triage");
+    await page.getByRole("tab", { name: /plan/i }).click();
+    await page.getByRole("button", { name: /^build it$/i }).click();
+    await expect(page.getByText(/Found a small problem, fixed it/i)).toBeVisible(
+      { timeout: 15_000 }
+    );
+    await expect(page.locator('iframe[title*="preview"]')).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Navigate to /lab and verify Markov estimation renders cleanly offline
+    await page.goto("/lab");
+    await expect(
+      page.getByRole("heading", { name: /^Thesis Lab$/i })
+    ).toBeVisible();
+    await expect(page.getByTestId("lab-low-sample-note")).toBeVisible();
+
+    await page.context().setOffline(true);
+    await page.getByRole("button", { name: /^Refresh$/i }).click();
+    await expect(page.getByTestId("lab-matrix-q")).toBeVisible();
+    await expect(page.getByTestId("lab-matrix-n")).toBeVisible();
+    await expect(page.getByTestId("lab-runs-table")).toBeVisible();
+    await expect(page.getByTestId("star-expected-tokens")).toContainText(
+      "3,560"
+    );
+    await expect(page.getByTestId("star-sd-tokens")).toContainText("3,346");
+
+    await page.screenshot({
+      path: "docs/screens/S7-lab-matrix.png",
+      fullPage: true,
+      caret: "initial",
+    });
+    await page.context().setOffline(false);
 
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);

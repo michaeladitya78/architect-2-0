@@ -12,7 +12,7 @@ Updated automatically after each step (`S1`–`S10`).
 | S4 | Build theater, preview, inspect | DONE | `src/lib/preview/bridge.ts`, `src/components/workspace/{build-theater,preview-panel,project-workspace}.tsx`, `tests/preview-bridge.test.tsx` | Playwright passed (`4 passed` in 26.4s, 4 stages + self-repair chip + sandboxed iframe + Inspect click-to-chat + injected runtime error w/ Fix it + offline); screenshot `docs/screens/S4-build-preview-inspect.png` |
 | S5 | Agent graph | DONE | `src/components/agents/agent-graph-panel.tsx`, `src/lib/templates/index.ts`, `src/components/workspace/project-workspace.tsx`, `tests/e2e/showcase.spec.ts` | `pnpm typecheck; pnpm lint; pnpm test; pnpm e2e` green (`5 passed`). Screenshots: `docs/screens/S5-agents-warning.png`, `docs/screens/S5-agents-bounded.png`. |
 | S6 | Models page, limits, failover | DONE | `src/components/models/limits-router-section.tsx`, `tests/e2e/showcase.spec.ts` | `pnpm typecheck; pnpm lint; pnpm test; pnpm e2e` green (`6 passed`). Spike fails over Mock -> Ollama; Why-this-model updates Cantelli/Gaussian (`z = 4.3589` vs `1.6449`). Screenshot: `docs/screens/S6-models-failover.png`. |
-| S7 | Lab | PENDING | — | — |
+| S7 | Lab | DONE | `src/lib/lab/markov.ts`, `src/app/(app)/lab/page.tsx`, `tests/markov-lab.test.ts`, `tests/e2e/showcase.spec.ts` | `pnpm typecheck; pnpm lint; pnpm test` (`32 passed` incl. Star-chain `E[T]=3560`, `SD=3346` test) & `pnpm e2e` (`7 passed`). Screenshot: `docs/screens/S7-lab-matrix.png`. |
 | S8 | Roadmap and simulated flows | PENDING | — | — |
 | S9 | Guided demo route | PENDING | — | — |
 | S10 | Polish, docs, release | PENDING | — | — |
