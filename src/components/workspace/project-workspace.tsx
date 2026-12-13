@@ -38,6 +38,11 @@ import { RoadmapCard } from "@/components/common/roadmap-card";
 import { LensSwitcher } from "@/components/shell/lens-switcher";
 import { ChatPanel } from "@/components/workspace/chat-panel";
 import { PlanPanel } from "@/components/workspace/plan-panel";
+import {
+  BuildTheater,
+  type BuildEventEntry,
+} from "@/components/workspace/build-theater";
+import { PreviewPanel } from "@/components/workspace/preview-panel";
 import { getProjectRepo } from "@/lib/db/repo";
 import { generatePlanFromPrompt } from "@/lib/harness/plan-generator";
 import { logHarnessTransition } from "@/lib/harness/run-logger";
@@ -82,6 +87,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const lens = useWorkspaceUIStore((s) => s.lens);
   const activeProvider = useWorkspaceUIStore((s) => s.activeProvider);
   const activeModelId = useWorkspaceUIStore((s) => s.activeModelId);
+  const sessionTokensUsed = useWorkspaceUIStore((s) => s.sessionTokensUsed);
+  const sessionTokenCap = useWorkspaceUIStore((s) => s.sessionTokenCap);
   const addSessionTokens = useWorkspaceUIStore((s) => s.addSessionTokens);
   const setLastRunStatus = useWorkspaceUIStore((s) => s.setLastRunStatus);
 
@@ -99,6 +106,19 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [nameDraft, setNameDraft] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [roadmapModal, setRoadmapModal] = useState<string | null>(null);
+
+  // S4 Build Theater state
+  const [buildRunning, setBuildRunning] = useState(false);
+  const [showBuildTrace, setShowBuildTrace] = useState(false);
+  const [buildActiveCode, setBuildActiveCode] =
+    useState<HarnessStageCode | null>(null);
+  const [buildCompletedCodes, setBuildCompletedCodes] = useState<
+    HarnessStageCode[]
+  >([]);
+  const [buildRepairApplied, setBuildRepairApplied] = useState(false);
+  const [buildEvents, setBuildEvents] = useState<BuildEventEntry[]>([]);
+  const [buildRunTokens, setBuildRunTokens] = useState(0);
+  const backgroundRef = useRef(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -247,7 +267,17 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     abortRef.current = controller;
 
     setStreaming(true);
+    setBuildRunning(true);
+    setShowBuildTrace(true);
+    setBuildActiveCode("G");
+    setBuildCompletedCodes([]);
+    setBuildRepairApplied(false);
+    setBuildEvents([]);
+    setBuildRunTokens(0);
+    backgroundRef.current = false;
+    setStageTab("preview");
     setLastRunStatus("Building application...");
+
     const runId = `run-${crypto.randomUUID().slice(0, 8)}`;
     const firstPrompt =
       messages.find((m) => m.role === "user")?.content ?? project.name;
@@ -255,6 +285,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 
     let prevCode: HarnessStageCode = "G";
     let currCode: HarnessStageCode = "G";
+    let currLabel = "Understanding";
+    let stageText = "";
     let totalTokens = 0;
 
     try {
@@ -262,17 +294,44 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         modelId: activeModelId,
         messages: [{ role: "user", content: firstPrompt }],
         signal: controller.signal,
-        chunkDelayMs: 16,
+        chunkDelayMs: 14,
       })) {
         if (controller.signal.aborted) break;
         if (chunk.type === "stage") {
+          if (currCode && !buildCompletedCodes.includes(currCode)) {
+            setBuildCompletedCodes((prev) =>
+              prev.includes(currCode) ? prev : [...prev, currCode]
+            );
+          }
           prevCode = currCode;
           currCode = chunk.code;
+          currLabel = chunk.label;
+          stageText = "";
+          setBuildActiveCode(chunk.code);
+          if (chunk.code === "R" || chunk.repairNote) {
+            setBuildRepairApplied(true);
+          }
           setLastRunStatus(`${chunk.code}: ${chunk.label}`);
+        } else if (chunk.type === "text") {
+          stageText += chunk.delta;
         } else if (chunk.type === "usage") {
           const stepTok = chunk.promptTokens + chunk.completionTokens;
           totalTokens += stepTok;
+          setBuildRunTokens(totalTokens);
           addSessionTokens(stepTok);
+          setBuildCompletedCodes((prev) =>
+            prev.includes(currCode) ? prev : [...prev, currCode]
+          );
+          setBuildEvents((prev) => [
+            ...prev,
+            {
+              id: `ev-${prev.length}-${currCode}`,
+              code: currCode,
+              label: currLabel,
+              detail: stageText.trim() || currLabel,
+              tokens: stepTok,
+            },
+          ]);
           await logHarnessTransition({
             projectId: project.id,
             runId,
@@ -287,20 +346,32 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         }
       }
 
-      if (!controller.signal.aborted) {
-        const now = new Date().toISOString();
-        const seededFiles: ProjectFile[] =
-          files.length > 0
-            ? files
-            : generated.starterFiles.map((f, idx) => ({
-                id: `${project.id}-file-${idx}`,
-                projectId: project.id,
-                path: f.path,
-                content: f.content,
-                language: f.language,
-                editedByUser: false,
-                updatedAt: now,
-              }));
+      const now = new Date().toISOString();
+      const seededFiles: ProjectFile[] =
+        files.length > 0
+          ? files
+          : generated.starterFiles.map((f, idx) => ({
+              id: `${project.id}-file-${idx}`,
+              projectId: project.id,
+              path: f.path,
+              content: f.content,
+              language: f.language,
+              editedByUser: false,
+              updatedAt: now,
+            }));
+
+      if (controller.signal.aborted) {
+        await repo.saveFiles(project.id, seededFiles);
+        await repo.saveVersion(project.id, {
+          label: `v · Partial (${totalTokens} tok)`,
+          commitMessage: `chore: partial build stopped by user`,
+          tokenCost: totalTokens,
+          files: seededFiles,
+        });
+        setFiles(seededFiles);
+        setLastRunStatus("Build stopped (partial saved)");
+        toast.info("Build stopped — partial progress saved as a version.");
+      } else {
         await repo.saveFiles(project.id, seededFiles);
         await repo.saveVersion(project.id, {
           label: `v · Build (${totalTokens} tok)`,
@@ -319,10 +390,15 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         setMessages((prev) => [...prev, doneMsg]);
         setStageTab("preview");
         setLastRunStatus("Build verified");
-        toast.success("Build complete — preview is ready.");
+        toast.success(
+          backgroundRef.current
+            ? "Background build completed!"
+            : "Build complete — preview is ready."
+        );
       }
     } finally {
       setStreaming(false);
+      setBuildRunning(false);
     }
   };
 
@@ -455,35 +531,45 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         ) : null}
 
         {stageTab === "preview" ? (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Live Preview</h2>
-              <Badge variant="outline" className="text-[11px]">
-                {files.length} file(s)
-              </Badge>
-            </div>
-            {files.find((f) => f.path === "index.html") ? (
-              <iframe
-                title={`${project.name} preview`}
-                sandbox="allow-scripts"
-                srcDoc={files.find((f) => f.path === "index.html")!.content}
-                className="h-[420px] w-full rounded-lg border bg-white"
+          <div className="space-y-4">
+            {buildRunning || showBuildTrace ? (
+              <BuildTheater
+                lens={lens}
+                running={buildRunning}
+                activeCode={buildActiveCode}
+                completedCodes={buildCompletedCodes}
+                repairApplied={buildRepairApplied}
+                events={buildEvents}
+                runTokens={buildRunTokens}
+                sessionTokensUsed={sessionTokensUsed}
+                sessionTokenCap={sessionTokenCap}
+                onStop={() => abortRef.current?.abort()}
+                onRunInBackground={() => {
+                  backgroundRef.current = true;
+                  toast.info(
+                    "Build running in background — we will notify you when ready."
+                  );
+                }}
               />
-            ) : (
-              <EmptyState
-                title="No preview built yet"
-                description="Review the Plan tab and click Build it to generate your live app preview."
-                action={
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setStageTab("plan")}
-                  >
-                    Go to Plan
-                  </Button>
-                }
+            ) : null}
+
+            {!buildRunning ? (
+              <PreviewPanel
+                projectName={project.name}
+                htmlContent={files.find((f) => f.path === "index.html")?.content}
+                lens={lens}
+                onGoToPlan={() => setStageTab("plan")}
+                onOpenInEditor={() => setStageTab("code")}
+                onSendInspectPrompt={async (componentName, promptText) => {
+                  await handleSendMessage(
+                    `[Component: ${componentName}] ${promptText}`
+                  );
+                }}
+                onFixError={async (errorMsg) => {
+                  await handleSendMessage(`/fix ${errorMsg}`);
+                }}
               />
-            )}
+            ) : null}
           </div>
         ) : null}
 

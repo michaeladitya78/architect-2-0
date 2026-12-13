@@ -177,4 +177,70 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
   });
+
+  test("S4: Build theater completes into sandboxed Preview, Inspect posts to chat, and injected error shows Fix it", async ({
+    page,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    await page.goto("/p/seed-customer-dispute-triage");
+    await page.getByRole("tab", { name: /plan/i }).click();
+    await expect(page.getByRole("button", { name: /build it/i })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.getByRole("button", { name: /build it/i }).click();
+
+    // Build theater shows self-repair chip and completes into Preview
+    await expect(
+      page.getByText("Found a small problem, fixed it")
+    ).toBeVisible({ timeout: 15_000 });
+
+    const frame = page.frameLocator('iframe[title*="preview"]');
+    await expect(frame.getByText("Customer Dispute Triage")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Inspect mode click -> "What should change here?" -> posts to chat
+    await page.getByRole("button", { name: /^inspect$/i }).click();
+    await frame.locator('[data-component="PromptBar"]').click();
+    await expect(page.getByText("What should change here?")).toBeVisible();
+    await page
+      .getByLabel("Inspect change prompt")
+      .fill("Add priority selector");
+    await page
+      .locator("form")
+      .filter({ hasText: "What should change here?" })
+      .getByRole("button", { name: /^send$/i })
+      .click();
+    await expect(
+      page.getByText("[Component: PromptBar] Add priority selector")
+    ).toBeVisible();
+
+    // Inject runtime error in sandboxed preview -> appears in Console with Fix it
+    await page.getByRole("button", { name: /inject error/i }).click();
+    await expect(
+      page.getByText(/Simulated preview runtime error/i)
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(
+      page.getByLabel("Preview console").getByRole("button", { name: /fix it/i })
+    ).toBeVisible();
+
+    await page.screenshot({
+      path: "docs/screens/S4-build-preview-inspect.png",
+      fullPage: true,
+      caret: "initial",
+    });
+
+    // Offline check for preview interaction
+    await page.context().setOffline(true);
+    await page.getByRole("button", { name: /tablet preview/i }).click();
+    await page.context().setOffline(false);
+
+    const unexpectedErrors = consoleErrors.filter(
+      (msg) => !msg.includes("Simulated preview runtime error")
+    );
+    expect(unexpectedErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
 });
