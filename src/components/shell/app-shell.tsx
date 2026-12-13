@@ -8,7 +8,7 @@ import { CommandPalette } from "@/components/shell/command-palette";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-background text-foreground">
       <TopBar />
       <div className="flex flex-1 min-h-0">
         <Suspense

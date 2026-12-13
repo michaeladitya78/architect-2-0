@@ -72,7 +72,7 @@ export function TopBar({ modeOverride }: { modeOverride?: AppMode }) {
         </Link>
       </div>
 
-      <div className="flex items-center justify-center">
+      <div className="hidden sm:flex items-center justify-center">
         <LensSwitcher />
       </div>
 

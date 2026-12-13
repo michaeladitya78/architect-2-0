@@ -627,4 +627,99 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
   });
+
+  test("S10: Routes return HTTP 200, security headers are set, accessible names exist, and responsive layouts fit 390/768/1280", async ({
+    page,
+    request,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    const routes = [
+      "/home",
+      "/demo",
+      "/projects",
+      "/p/seed-customer-dispute-triage",
+      "/models",
+      "/lab",
+      "/onboarding",
+      "/login",
+      "/settings/general",
+      "/settings/profile",
+      "/settings/secrets",
+      "/settings/usage",
+      "/settings/danger",
+      "/live/demo",
+      "/api/health",
+    ];
+
+    for (const route of routes) {
+      const res = await request.get(route);
+      expect(res.status(), `HTTP status for ${route}`).toBe(200);
+      expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+      expect(res.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+      expect(res.headers()["content-security-policy"]).toContain(
+        "default-src 'self'"
+      );
+    }
+
+    const widths = [390, 768, 1280] as const;
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/home");
+      await page.waitForLoadState("networkidle");
+      const overflowHome = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2
+      );
+      expect(overflowHome, `/home horizontal overflow at ${width}px`).toBe(
+        false
+      );
+
+      // Verify all visible icon buttons / buttons have an accessible name
+      const unnamedButtons = await page.evaluate(() => {
+        const buttons = Array.from(document.querySelectorAll("button"));
+        return buttons
+          .filter((b) => {
+            const style = window.getComputedStyle(b);
+            if (style.display === "none" || style.visibility === "hidden") {
+              return false;
+            }
+            const label =
+              b.getAttribute("aria-label") ||
+              b.textContent?.trim() ||
+              b.getAttribute("title") ||
+              "";
+            return label.length === 0;
+          })
+          .map((b) => b.outerHTML.slice(0, 80));
+      });
+      expect(unnamedButtons, `Unnamed buttons at ${width}px`).toEqual([]);
+
+      await page.goto("/p/seed-customer-dispute-triage");
+      await page.waitForLoadState("networkidle");
+      const overflowWs = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2
+      );
+      expect(overflowWs, `Workspace horizontal overflow at ${width}px`).toBe(
+        false
+      );
+    }
+
+    // Keyboard focus check (Tab reaches interactive element cleanly)
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.goto("/home");
+    await page.keyboard.press("Tab");
+    const focusedTag = await page.evaluate(
+      () => document.activeElement?.tagName ?? ""
+    );
+    expect(["A", "BUTTON", "TEXTAREA", "INPUT"]).toContain(focusedTag);
+
+    await page.screenshot({
+      path: "docs/screens/S10-responsive-home.png",
+      fullPage: true,
+      caret: "initial",
+    });
+
+    expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
 });

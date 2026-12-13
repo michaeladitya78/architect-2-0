@@ -17,9 +17,9 @@ export type FeatureKey =
 
 export type FeatureMap = Record<FeatureKey, FeatureStatus>;
 
-export function getAppMode(
-  rawMode: string | undefined = process.env.NEXT_PUBLIC_APP_MODE
-): AppMode {
+export function getAppMode(...args: [rawMode?: string | undefined]): AppMode {
+  const rawMode =
+    args.length === 0 ? process.env.NEXT_PUBLIC_APP_MODE : args[0];
   return rawMode?.trim().toLowerCase() === "full" ? "full" : "showcase";
 }
 
