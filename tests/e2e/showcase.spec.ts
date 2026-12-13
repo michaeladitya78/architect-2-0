@@ -493,4 +493,138 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
   });
+
+  test("S9: Guided 7-step /demo tour runs deterministically twice offline with screenshots", async ({
+    page,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    await page.goto("/demo");
+    await expect(
+      page.getByRole("heading", { name: /Guided 7-Step Showcase Tour/i })
+    ).toBeVisible();
+    await expect(page.getByTestId("demo-tour-overlay")).toBeVisible();
+
+    // Run both full 7-step passes completely offline
+    await page.context().setOffline(true);
+
+    const runTourPass = async (passNumber: number) => {
+      const overlay = page.getByTestId("demo-tour-overlay");
+
+      // Step 1: Home prompt
+      await expect(page.getByTestId("demo-step-1")).toBeVisible();
+      if (passNumber === 1) {
+        await page.screenshot({
+          path: "docs/screens/S9-step-1.png",
+          fullPage: true,
+          caret: "initial",
+        });
+      }
+      await overlay.getByRole("button", { name: /^Next$/i }).click();
+
+      // Step 2: Plan cards
+      await expect(page.getByTestId("demo-step-2")).toBeVisible();
+      await expect(page.getByText(/What we'll build/i)).toBeVisible();
+      if (passNumber === 1) {
+        await page.screenshot({
+          path: "docs/screens/S9-step-2.png",
+          fullPage: true,
+          caret: "initial",
+        });
+      }
+      await overlay.getByRole("button", { name: /^Next$/i }).click();
+
+      // Step 3: Build with self-repair
+      await expect(page.getByTestId("demo-step-3")).toBeVisible();
+      await page.getByRole("button", { name: /Run Mock build/i }).click();
+      await expect(
+        page.getByText(/Found a small problem, fixed it/i)
+      ).toBeVisible({ timeout: 15_000 });
+      if (passNumber === 1) {
+        await page.screenshot({
+          path: "docs/screens/S9-step-3.png",
+          fullPage: true,
+          caret: "initial",
+        });
+      }
+      await overlay.getByRole("button", { name: /^Next$/i }).click();
+
+      // Step 4: Preview inspect
+      await expect(page.getByTestId("demo-step-4")).toBeVisible();
+      const previewFrame = page.frameLocator('iframe[title*="preview"]');
+      await expect(
+        previewFrame.getByText("Customer Dispute Triage")
+      ).toBeVisible({ timeout: 15_000 });
+      if (passNumber === 1) {
+        await page.screenshot({
+          path: "docs/screens/S9-step-4.png",
+          fullPage: true,
+          caret: "initial",
+        });
+      }
+      await overlay.getByRole("button", { name: /^Next$/i }).click();
+
+      // Step 5: Agent graph warning
+      await expect(page.getByTestId("demo-step-5")).toBeVisible();
+      await expect(page.getByTestId("agent-cycle-warning")).toBeVisible({
+        timeout: 10_000,
+      });
+      if (passNumber === 1) {
+        await page.screenshot({
+          path: "docs/screens/S9-step-5.png",
+          fullPage: true,
+          caret: "initial",
+        });
+      }
+      await overlay.getByRole("button", { name: /^Next$/i }).click();
+
+      // Step 6: Models spike and failover
+      await expect(page.getByTestId("demo-step-6")).toBeVisible();
+      await page
+        .getByRole("button", { name: /Simulate a rate-limit spike/i })
+        .click();
+      await expect(page.getByTestId("active-router-model")).toContainText(
+        /ollama/i,
+        { timeout: 10_000 }
+      );
+      if (passNumber === 1) {
+        await page.screenshot({
+          path: "docs/screens/S9-step-6.png",
+          fullPage: true,
+          caret: "initial",
+        });
+      }
+      await overlay.getByRole("button", { name: /^Next$/i }).click();
+
+      // Step 7: Lab matrix
+      await expect(page.getByTestId("demo-step-7")).toBeVisible();
+      await expect(page.getByTestId("demo-lab-summary")).toContainText("3,560");
+      const countText = await page.getByTestId("demo-lab-count").textContent();
+      if (passNumber === 1) {
+        await page.screenshot({
+          path: "docs/screens/S9-step-7.png",
+          fullPage: true,
+          caret: "initial",
+        });
+      }
+      return countText?.trim();
+    };
+
+    const firstPassCount = await runTourPass(1);
+
+    // Reset & run tour a second time offline -> must match identically
+    await page
+      .getByTestId("demo-tour-overlay")
+      .getByRole("button", { name: /Run tour again/i })
+      .click();
+    await expect(page.getByText(/Pass #2/i)).toBeVisible();
+
+    const secondPassCount = await runTourPass(2);
+    expect(secondPassCount).toBe(firstPassCount);
+
+    await page.context().setOffline(false);
+
+    expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
 });

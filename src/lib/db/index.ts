@@ -227,6 +227,8 @@ export async function resetDemoData(
       db.deployments,
       db.repairTransitions,
       db.telemetryEvents,
+      db.modelLimits,
+      db.routerLogs,
       db.preferences,
     ],
     async () => {
@@ -237,6 +239,8 @@ export async function resetDemoData(
       await db.deployments.clear();
       await db.repairTransitions.clear();
       await db.telemetryEvents.clear();
+      await db.modelLimits.clear();
+      await db.routerLogs.clear();
       const prefs = await db.preferences.get("default");
       await db.preferences.put({
         id: "default",
