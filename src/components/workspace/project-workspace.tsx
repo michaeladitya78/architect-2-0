@@ -43,6 +43,7 @@ import {
   type BuildEventEntry,
 } from "@/components/workspace/build-theater";
 import { PreviewPanel } from "@/components/workspace/preview-panel";
+import { AgentGraphPanel } from "@/components/agents/agent-graph-panel";
 import { getProjectRepo } from "@/lib/db/repo";
 import { generatePlanFromPrompt } from "@/lib/harness/plan-generator";
 import { logHarnessTransition } from "@/lib/harness/run-logger";
@@ -574,10 +575,14 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         ) : null}
 
         {stageTab === "agents" ? (
-          <RoadmapCard
-            feature="Interactive Agent Graph Canvas"
-            promise={`This project defines ${project.agentGraph?.nodes.length ?? 0} agent/tool nodes. Interactive React Flow graph & Tarjan cycle caps activate in S5.`}
-            showBackHome={false}
+          <AgentGraphPanel
+            graph={project.agentGraph}
+            onSaveGraph={async (nextGraph) => {
+              const updated = await repo.update(project.id, {
+                agentGraph: nextGraph,
+              });
+              setProject(updated);
+            }}
           />
         ) : null}
 

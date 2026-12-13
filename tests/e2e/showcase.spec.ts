@@ -243,4 +243,51 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     expect(unexpectedErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
   });
+
+  test("S5: Agent graph renders seeded cycle warning, clears on cap, and persists across reload", async ({
+    page,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    await page.goto("/p/seed-sales-lead-qualifier");
+    await page.getByRole("tab", { name: /agents/i }).click();
+
+    await expect(page.getByTestId("agent-cycle-warning")).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.screenshot({
+      path: "docs/screens/S5-agents-warning.png",
+      fullPage: true,
+      caret: "initial",
+    });
+
+    // Open uncapped cycle node drawer and set cap (5)
+    await page.getByRole("button", { name: /inspect loop node/i }).click();
+    await page.getByRole("button", { name: /set cap \(5\)/i }).click();
+
+    await expect(page.getByTestId("agent-cycle-warning")).not.toBeVisible();
+    await expect(page.getByTestId("agent-cycle-ok")).toBeVisible();
+    await expect(page.getByText("Set iteration cap to 5.")).toBeVisible();
+
+    // Reload and verify cap persisted
+    await page.reload();
+    await page.getByRole("tab", { name: /agents/i }).click();
+    await expect(page.getByTestId("agent-cycle-ok")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Offline auto-layout check
+    await page.context().setOffline(true);
+    await page.getByRole("button", { name: /auto layout/i }).click();
+    await page.context().setOffline(false);
+
+    await page.screenshot({
+      path: "docs/screens/S5-agents-bounded.png",
+      fullPage: true,
+      caret: "initial",
+    });
+
+    expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
 });
