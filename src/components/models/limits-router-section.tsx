@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   ArrowDown,
@@ -8,6 +8,7 @@ import {
   Flame,
   Gauge,
   RotateCcw,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -26,19 +27,52 @@ import {
   getDb,
 } from "@/lib/db";
 import {
+  solveChanceConstrainedRouting,
+  type BoundMode,
+  type RouterCandidateModel,
+  type RouterTaskSpec,
+} from "@/lib/router/chance-router";
+import {
   getBucketUsedPercent,
   getBudgetThreshold,
   simulateRateLimitSpike,
 } from "@/lib/router/token-bucket";
 import { useWorkspaceUIStore } from "@/lib/store/workspace-ui";
 import { cn } from "@/lib/utils";
-import type { ModelLimitConfig, RouterLogEntry } from "@/types/models";
+import type {
+  ModelLimitConfig,
+  ModelProviderId,
+  RouterLogEntry,
+} from "@/types/models";
+
+const MODEL_SCORING_TABLE: Record<
+  ModelProviderId,
+  { quality: number; latency: number; costPer1kTokens: number }
+> = {
+  mock: { quality: 0.82, latency: 0.08, costPer1kTokens: 0 },
+  ollama: { quality: 0.84, latency: 0.3, costPer1kTokens: 0 },
+  gemini: { quality: 0.91, latency: 0.34, costPer1kTokens: 0.0005 },
+  anthropic: { quality: 0.96, latency: 0.42, costPer1kTokens: 0.003 },
+  "openai-compat": { quality: 0.9, latency: 0.32, costPer1kTokens: 0.0015 },
+};
+
+const SAMPLE_BUILD_TASKS: RouterTaskSpec[] = [
+  { id: "plan", name: "Plan architecture", meanTokens: 1200, varianceTokens: 90_000 },
+  { id: "edit", name: "Generate app files", meanTokens: 2800, varianceTokens: 320_000 },
+  { id: "verify", name: "Verify runtime & DOM", meanTokens: 900, varianceTokens: 45_000 },
+  { id: "repair", name: "Self-repair pass", meanTokens: 1100, varianceTokens: 80_000 },
+];
 
 export function LimitsRouterSection() {
+  const activeProvider = useWorkspaceUIStore((s) => s.activeProvider);
+  const activeModelId = useWorkspaceUIStore((s) => s.activeModelId);
   const setActiveModel = useWorkspaceUIStore((s) => s.setActiveModel);
   const [configs, setConfigs] = useState<ModelLimitConfig[]>([]);
   const [logs, setLogs] = useState<RouterLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [boundMode, setBoundMode] = useState<BoundMode>("cantelli");
+  const [zeroCostOnly, setZeroCostOnly] = useState(true);
+  const epsilon = 0.05;
 
   const fetchLimitsAndLogs = useCallback(async () => {
     await ensureSeededDemoData();
@@ -104,13 +138,21 @@ export function LimitsRouterSection() {
   };
 
   const handleSpike = async () => {
-    const primary = configs[0];
-    if (!primary) return;
-    const { failover } = await simulateRateLimitSpike(getDb(), primary.id);
+    const activeCfg =
+      configs.find(
+        (c) =>
+          c.provider === activeProvider &&
+          c.modelId === activeModelId &&
+          c.bucketTokensRemaining > 0
+      ) ??
+      configs.find((c) => c.bucketTokensRemaining > 0) ??
+      configs[0];
+    if (!activeCfg) return;
+    const { failover } = await simulateRateLimitSpike(getDb(), activeCfg.id);
     if (failover) {
       setActiveModel(failover.provider, failover.modelId);
       toast.warning(
-        `Simulated rate-limit spike on ${primary.displayName}`,
+        `Simulated rate-limit spike on ${activeCfg.displayName}`,
         {
           description: `Failed over to ${failover.displayName}.`,
         }
@@ -118,6 +160,30 @@ export function LimitsRouterSection() {
     }
     await loadState();
   };
+
+  const routerDecision = useMemo(() => {
+    const candidates: RouterCandidateModel[] = configs.map((cfg) => {
+      const profile = MODEL_SCORING_TABLE[cfg.provider];
+      return {
+        id: cfg.id,
+        provider: cfg.provider,
+        modelId: cfg.modelId,
+        quality: profile.quality,
+        latency: profile.latency,
+        costPer1kTokens: profile.costPer1kTokens,
+        bucketRemaining: cfg.bucketTokensRemaining,
+        enabled: cfg.enabled,
+      };
+    });
+    const result = solveChanceConstrainedRouting(SAMPLE_BUILD_TASKS, candidates, {
+      epsilon,
+      boundMode,
+      zeroCostOnly,
+    });
+    const primaryTargetId = result.assignments["edit"] ?? result.assignments["plan"];
+    const primaryCfg = configs.find((c) => c.id === primaryTargetId);
+    return { result, primaryCfg };
+  }, [boundMode, configs, zeroCostOnly]);
 
   const handleRefillAll = async () => {
     const fresh = defaultModelLimitsSeed();
@@ -191,13 +257,23 @@ export function LimitsRouterSection() {
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline" className="font-mono text-[10px]">
                         #{cfg.priority}
                       </Badge>
                       <CardTitle className="text-sm">
                         {cfg.displayName}
                       </CardTitle>
+                      {cfg.provider === activeProvider &&
+                      cfg.modelId === activeModelId ? (
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px]"
+                          data-testid={`active-model-${cfg.id}`}
+                        >
+                          Active
+                        </Badge>
+                      ) : null}
                     </div>
                     <CardDescription className="mt-0.5 font-mono text-[11px]">
                       {cfg.modelId}
@@ -364,6 +440,133 @@ export function LimitsRouterSection() {
           );
         })}
       </div>
+
+      {/* Chance-Constrained Router Decision ("Why this model?") */}
+      <Card className="workshop-card" data-testid="why-this-model-panel">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Sparkles className="size-4 text-primary" aria-hidden="true" />
+                Why this model?
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Live chance-constrained assignment across token buckets (epsilon ={" "}
+                {epsilon.toFixed(2)}).
+              </CardDescription>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                size="xs"
+                variant={boundMode === "cantelli" ? "secondary" : "outline"}
+                onClick={() => setBoundMode("cantelli")}
+              >
+                Cantelli (z={Math.sqrt((1 - epsilon) / epsilon).toFixed(4)})
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant={boundMode === "gaussian" ? "secondary" : "outline"}
+                onClick={() => setBoundMode("gaussian")}
+              >
+                Gaussian
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant={zeroCostOnly ? "secondary" : "outline"}
+                onClick={() => setZeroCostOnly((v) => !v)}
+              >
+                {zeroCostOnly ? "Zero-cost only: On" : "Zero-cost only: Off"}
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-3 text-xs">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border bg-background p-2.5">
+              <div className="text-[11px] text-muted-foreground">Active / Failover</div>
+              <div
+                className="mt-0.5 truncate font-semibold text-foreground"
+                data-testid="active-router-model"
+              >
+                {activeProvider} · {activeModelId}
+              </div>
+            </div>
+            <div className="rounded-lg border bg-background p-2.5">
+              <div className="text-[11px] text-muted-foreground">Router pick (build)</div>
+              <div
+                className="mt-0.5 truncate font-semibold text-foreground"
+                data-testid="router-primary-pick"
+              >
+                {routerDecision.primaryCfg?.displayName ?? "No feasible model"}
+              </div>
+            </div>
+            <div className="rounded-lg border bg-background p-2.5">
+              <div className="text-[11px] text-muted-foreground">Objective value</div>
+              <div
+                className="mt-0.5 font-mono font-semibold text-foreground"
+                data-testid="router-objective"
+              >
+                {routerDecision.result.objective.toFixed(4)}
+              </div>
+            </div>
+            <div className="rounded-lg border bg-background p-2.5">
+              <div className="text-[11px] text-muted-foreground">
+                Safety rule ({boundMode})
+              </div>
+              <div
+                className="mt-0.5 font-mono font-semibold text-foreground"
+                data-testid="router-safety-factor"
+              >
+                z = {routerDecision.result.zFactor.toFixed(4)} ({routerDecision.result.strategy})
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg border bg-muted/30 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+            {routerDecision.result.logSummary}
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {routerDecision.result.slackByModel.map((item) => {
+              const label =
+                configs.find((c) => c.id === item.modelId)?.displayName ??
+                item.modelId;
+              return (
+                <div
+                  key={item.modelId}
+                  className="flex flex-col justify-between rounded-lg border bg-background p-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-medium text-foreground">
+                      {label}
+                    </span>
+                    <Badge
+                      variant={item.slack >= 0 ? "outline" : "destructive"}
+                      className="font-mono text-[10px]"
+                    >
+                      slack {item.slack.toLocaleString()}
+                    </Badge>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>Remaining: {item.bucketRemaining.toLocaleString()}</span>
+                    <span>
+                      Tasks:{" "}
+                      {item.assignedTaskIds.length > 0
+                        ? item.assignedTaskIds.join(", ")
+                        : "none"}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Router Log */}
       <Card className="workshop-card">

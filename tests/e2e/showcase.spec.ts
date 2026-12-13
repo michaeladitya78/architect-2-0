@@ -290,4 +290,64 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
   });
+
+  test("S6: Models page renders local, vault, buckets, and fails over on spike with Why-this-model updates", async ({
+    page,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    await page.goto("/models");
+    await expect(
+      page.getByRole("heading", { name: /Model Hub & Encrypted Vault/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /^Local Models$/i })
+    ).toBeVisible();
+    await expect(page.getByTestId("why-this-model-panel")).toBeVisible();
+    await expect(page.getByTestId("router-primary-pick")).toContainText(
+      /Demo AI/i
+    );
+    await expect(page.getByTestId("router-safety-factor")).toContainText(
+      "z = 4.3589"
+    );
+
+    const initialObjective = await page
+      .getByTestId("router-objective")
+      .textContent();
+
+    // Run offline context test + trigger rate-limit spike
+    await page.context().setOffline(true);
+    await page
+      .getByRole("button", { name: /Simulate a rate-limit spike/i })
+      .click();
+
+    await expect(page.getByTestId("active-router-model")).toContainText(
+      /ollama/i,
+      { timeout: 10_000 }
+    );
+    await expect(page.getByTestId("router-primary-pick")).toContainText(
+      /Ollama/i
+    );
+    const afterSpikeObjective = await page
+      .getByTestId("router-objective")
+      .textContent();
+    expect(afterSpikeObjective).not.toEqual(initialObjective);
+
+    // Toggle Gaussian bound mode and verify zFactor updates
+    await page.getByRole("button", { name: /^Gaussian$/i }).click();
+    await expect(page.getByTestId("router-safety-factor")).toContainText(
+      "z = 1.6449"
+    );
+
+    await page.context().setOffline(false);
+
+    await page.screenshot({
+      path: "docs/screens/S6-models-failover.png",
+      fullPage: true,
+      caret: "initial",
+    });
+
+    expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
 });
