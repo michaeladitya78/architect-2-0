@@ -54,6 +54,16 @@ Voice: plain, direct, no jargon in Simple lens ("Building your app", not "Synthe
 Typecheck, lint, tests pass; feature works in demo mode; states handled; no console errors;
 the task's acceptance criteria all verified; AGENTS.md rules respected.
 
+## Showcase mode rules (added Dec 2026)
+1. One task at a time. Do not start the next task. Do not delete or rewrite working code.
+2. All showcase behaviour goes through `src/lib/flags.ts` (APP_MODE = 'showcase' | 'full'). No scattered `if (demo)` checks.
+3. In showcase mode: no network calls to paid APIs, no server-side LLM calls, no secrets required to run. Mock adapter is the default model. The app must work with Wi-Fi off.
+4. Anything not finished is behind a flag and renders `<RoadmapCard feature="..." />` (title, one-line promise, "Planned" badge). Never a 404, never a blank panel.
+5. Anything simulated carries a small "Simulated" badge.
+6. Keep `full` mode working: every change must keep `pnpm typecheck; pnpm lint; pnpm test` green in both modes (add a test that renders key pages in each mode).
+7. After each task: report (a) what changed, (b) files, (c) 3-step manual check, (d) doubts. Then stop.
+8. If the same error appears 3 times, stop and show the exact error instead of trying random fixes.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

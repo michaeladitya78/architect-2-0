@@ -8,17 +8,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LensSwitcher } from "@/components/shell/lens-switcher";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
+import { isSupabaseConfigured } from "@/lib/auth/supabase";
+import { getAppMode, isShowcase as defaultIsShowcase, SHOWCASE_USER, type AppMode } from "@/lib/flags";
 import { useWorkspaceUIStore } from "@/lib/store/workspace-ui";
 import { useAuthSessionStore } from "@/lib/store/auth-session";
 
-export function TopBar() {
+export function TopBar({ modeOverride }: { modeOverride?: AppMode }) {
   const router = useRouter();
-  const demoMode = useWorkspaceUIStore((s) => s.demoMode);
+  const mode = modeOverride ?? getAppMode();
+  const showcaseActive = modeOverride ? mode === "showcase" : defaultIsShowcase;
   const activeProvider = useWorkspaceUIStore((s) => s.activeProvider);
   const activeModelId = useWorkspaceUIStore((s) => s.activeModelId);
   const setCommandOpen = useWorkspaceUIStore((s) => s.setCommandOpen);
-  const user = useAuthSessionStore((s) => s.user);
+  const storedUser = useAuthSessionStore((s) => s.user);
   const signOut = useAuthSessionStore((s) => s.signOut);
+
+  const effectiveUser =
+    storedUser ?? (showcaseActive && !isSupabaseConfigured() ? SHOWCASE_USER : null);
 
   const modelPillLabel =
     activeProvider === "mock"
@@ -40,7 +46,14 @@ export function TopBar() {
           <span>Architect 2.0</span>
         </Link>
 
-        {demoMode ? (
+        {showcaseActive ? (
+          <Badge
+            variant="outline"
+            className="hidden sm:inline-flex border-primary/35 bg-accent/70 text-accent-foreground text-[11px] font-medium"
+          >
+            Showcase
+          </Badge>
+        ) : !isSupabaseConfigured() ? (
           <Badge
             variant="outline"
             className="hidden sm:inline-flex border-primary/30 bg-accent/60 text-accent-foreground text-[11px] font-medium"
@@ -87,14 +100,14 @@ export function TopBar() {
           className="motion-control inline-flex h-8 items-center gap-1.5 rounded-lg border bg-secondary/70 px-2 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
         >
           <User className="size-3.5" aria-hidden="true" />
-          {user ? (
+          {effectiveUser ? (
             <span className="hidden lg:inline max-w-28 truncate text-[11px]">
-              {user.email}
+              {effectiveUser.name}
             </span>
           ) : null}
         </Link>
 
-        {user ? (
+        {storedUser ? (
           <Button
             type="button"
             variant="ghost"

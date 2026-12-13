@@ -2,6 +2,8 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { isSupabaseConfigured } from "@/lib/auth/supabase";
+import { isShowcase, SHOWCASE_USER } from "@/lib/flags";
 
 export interface AuthSessionUser {
   id: string;
@@ -21,20 +23,14 @@ interface AuthSessionState {
   signOut: () => void;
 }
 
+const initialUser: AuthSessionUser | null =
+  isShowcase && !isSupabaseConfigured() ? SHOWCASE_USER : null;
+
 export const useAuthSessionStore = create<AuthSessionState>()(
   persist(
     (set) => ({
-      user: null,
-      signInDemo: () =>
-        set({
-          user: {
-            id: "demo-builder",
-            name: "Demo Builder",
-            email: "local@architect.demo",
-            provider: "demo",
-            githubConnected: false,
-          },
-        }),
+      user: initialUser,
+      signInDemo: () => set({ user: SHOWCASE_USER }),
       signInSimulated: (provider, email) =>
         set({
           user: {

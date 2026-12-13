@@ -1,5 +1,14 @@
+import Link from "next/link";
 import { Settings } from "lucide-react";
 import { EmptyState } from "@/components/common/state-view";
+import { buttonVariants } from "@/components/ui/button";
+
+const SETTINGS_SECTIONS = [
+  { href: "/settings/profile", label: "Profile" },
+  { href: "/settings/secrets", label: "Secrets" },
+  { href: "/settings/usage", label: "Usage" },
+  { href: "/settings/danger", label: "Danger Zone" },
+] as const;
 
 export default function SettingsGeneralPage() {
   return (
@@ -9,6 +18,18 @@ export default function SettingsGeneralPage() {
         <p className="text-sm text-muted-foreground">
           Workspace defaults, GitHub connection, and deployment targets.
         </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {SETTINGS_SECTIONS.map((sec) => (
+          <Link
+            key={sec.href}
+            href={sec.href}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {sec.label}
+          </Link>
+        ))}
       </div>
 
       <EmptyState
