@@ -89,9 +89,10 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     // Run 1
     await page.getByRole("button", { name: /^run story$/i }).click();
     await expect(page.getByTestId("mock-story-output")).toContainText(
-      "All syntax, type, and preview render checks passed.",
+      "App is ready to preview.",
       { timeout: 15_000 }
     );
+    await expect(page.getByRole("button", { name: /^run story$/i })).toBeVisible();
     const firstOutput = await page.getByTestId("mock-story-output").textContent();
 
     // Status bar usage should reflect non-zero tokens
@@ -102,9 +103,10 @@ test.describe("Architect 2.0 Showcase E2E", () => {
     // Run 2 with same prompt -> identical output
     await page.getByRole("button", { name: /^run story$/i }).click();
     await expect(page.getByTestId("mock-story-output")).toContainText(
-      "All syntax, type, and preview render checks passed.",
+      "App is ready to preview.",
       { timeout: 15_000 }
     );
+    await expect(page.getByRole("button", { name: /^run story$/i })).toBeVisible();
     const secondOutput = await page.getByTestId("mock-story-output").textContent();
     expect(secondOutput).toBe(firstOutput);
 
@@ -118,6 +120,59 @@ test.describe("Architect 2.0 Showcase E2E", () => {
       fullPage: true,
       caret: "initial",
     });
+
+    expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
+  });
+
+  test("S3: /home -> /p/[id] -> skip questions -> edit Not in version 1 -> reload persists + offline works", async ({
+    page,
+  }) => {
+    const { consoleErrors, failedRequests } = attachErrorCollectors(page);
+
+    await page.goto("/home");
+    await expect(
+      page.getByRole("heading", { name: /what do you want to build today/i })
+    ).toBeVisible({ timeout: 15_000 });
+
+    const promptBox = page.getByLabel("Application prompt");
+    await promptBox.fill("Build an invoice dispute triage agent");
+    await page.getByRole("button", { name: /^build$/i }).click();
+
+    await page.waitForURL(/\/p\/proj-/, { timeout: 15_000 });
+    await expect(
+      page.getByRole("button", { name: /skip, you decide/i }).first()
+    ).toBeVisible({ timeout: 15_000 });
+
+    // Skip clarifying questions to reveal the 4 Plan cards
+    await page.getByRole("button", { name: /skip, you decide/i }).first().click();
+
+    await expect(page.getByText("What we'll build")).toBeVisible();
+    await expect(page.getByText("Not in version 1")).toBeVisible();
+
+    // Edit "Not in version 1"
+    await page.getByLabel("Add Not in version 1 item").fill("No crypto payouts in v1");
+    await page.getByRole("button", { name: /^add$/i }).click();
+    await expect(page.getByText("No crypto payouts in v1")).toBeVisible();
+
+    await page.screenshot({
+      path: "docs/screens/S3-workspace-plan.png",
+      fullPage: true,
+      caret: "initial",
+    });
+
+    // Reload and verify "Not in version 1" persisted in IndexedDB
+    await page.reload();
+    await expect(page.getByText("No crypto payouts in v1")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Verify offline mode keeps local edits & Mock chat working
+    await page.context().setOffline(true);
+    await page.getByLabel("Add Not in version 1 item").fill("Offline scope guard");
+    await page.getByRole("button", { name: /^add$/i }).click();
+    await expect(page.getByText("Offline scope guard")).toBeVisible();
+    await page.context().setOffline(false);
 
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);

@@ -30,6 +30,10 @@ Recorded after running official scaffolders (`create-next-app@latest`, `shadcn@l
 | `@supabase/supabase-js` | `^2.120.0` | Supabase JS SDK |
 | `@dagrejs/dagre` | `^3.1.4` | Layered directed graph layout for Agent Studio |
 | `mathjs` | `^15.3.0` | Matrix inversion for Markov chain thesis lab |
+| `react-resizable-panels` | `^4.27.3` | Resizable workspace split panes |
+| `@xyflow/react` | `^13.1.0` | Studio lens interactive agent graph |
+| `jszip` | `^3.10.2` | Self-host Docker bundle export |
+| `diff` | `^9.0.0` | Version diff comparison |
 | `@fontsource-variable/inter` | `^5.3.1` | Self-hosted Inter UI variable font |
 | `@fontsource-variable/jetbrains-mono` | `^5.3.1` | Self-hosted JetBrains Mono variable font |
 

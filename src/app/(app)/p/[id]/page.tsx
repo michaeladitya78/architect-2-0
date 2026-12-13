@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { LoadingState } from "@/components/common/state-view";
-import { WorkspaceShellPreview } from "@/components/workspace/workspace-shell-preview";
+import { ProjectWorkspace } from "@/components/workspace/project-workspace";
 
 async function WorkspaceContent({
   params,
@@ -8,7 +8,7 @@ async function WorkspaceContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <WorkspaceShellPreview projectId={id} />;
+  return <ProjectWorkspace projectId={id} />;
 }
 
 export default function ProjectWorkspacePage({
